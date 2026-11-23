@@ -887,6 +887,15 @@ end
 -- падения (см. swept_land)
 local function update_landing(self, dt)
     if land_on_block_top(self) then
+        -- верх кладки — состоявшееся касание: буферы нажатий израсходованы.
+        -- Раньше они переживали это приземление, и команда, нажатая в начале
+        -- уровня (пока окно буфера не ограничено — первого касания ещё не
+        -- было), срабатывала позже на липкой платформе: мяч делал лишний
+        -- боковой прыжок, хотя игрок уже ничего не нажимал
+        input.clear_dir_buffer(self)
+        input.clear_jump_buffer(self)
+        self.pending_dir = 0
+        self.pending_jump = false
         return
     end
     swept_land(self, dt)

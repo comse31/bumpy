@@ -14,6 +14,9 @@ local grid = require("main.ball.ball_grid")
 local world = require("main.ball.ball_world")
 local obstacles = require("main.ball.ball_obstacles")
 local dbg = require("main.ball.ball_debug")
+-- буферы нажатий — состояние ввода (модуль-лист, зависимостей от движения нет).
+-- Нужны здесь, чтобы выполненное действие сразу «расходовало» команду
+local input = require("main.ball.ball_input")
 
 local M = {}
 
@@ -54,6 +57,9 @@ end
 -- face_x — мировая X грани; inset — дополнительный отступ точки касания
 -- (у перегородки учитывается её толщина)
 function M.bounce_off_barrier(self, direction, face_x, inset)
+    -- отскок — исполненная команда направления: буфер нажатия израсходован,
+    -- иначе он «доживал» бы до следующего приземления (см. hop_and_move)
+    input.clear_dir_buffer(self)
     self.bounce_x_start = go.get_position().x
     -- в момент удара мяч сплющен по X на SQUASH_AMOUNT, поэтому до грани
     -- дотягивается сжатый край (RADIUS * (1 - SQUASH_AMOUNT))
@@ -200,6 +206,11 @@ end
 -- Возвращает true, если смещение выполнено (мяч перешёл в соседнюю колонку)
 function M.hop_and_move(self, direction)
     local old_col = self.col
+    -- команда исполнена (даже если прыжок отбит перегородкой/кладкой) — буфер
+    -- нажатия израсходован. Без этого он «доживал» до приземления: в начале
+    -- уровня окно буфера не ограничено (первого касания ещё не было), и на
+    -- липкой платформе мяч делал ВТОРОЙ боковой прыжок той же командой
+    input.clear_dir_buffer(self)
     -- вертикальная перегородка на границе ячеек: прыжок сквозь неё невозможен —
     -- мяч прыгает в её сторону, отскакивает и возвращается на свою платформу
     if world.wall_blocking(self.row, old_col, direction) then
@@ -253,6 +264,10 @@ end
 -- Используется и с обычной платформы, и с липкой (там высокий прыжок доступен
 -- и при параллельном перемещении)
 function M.launch_high_jump(self)
+    -- команда высокого прыжка израсходована: буферы не должны сработать ещё раз
+    -- на приземлении (в начале уровня окно буфера не ограничено)
+    input.clear_jump_buffer(self)
+    input.clear_dir_buffer(self)
     M.restore_gravity()
     world.bend_platform(self.row, self.col)
     phys.set_vertical(HIGH_JUMP_SPEED)
@@ -302,6 +317,10 @@ function M.cancel_high_jump(self)
     self.touch_jump = false
     self.tap_jump = false
     self.pending_jump = false
+    -- прерывание — это исполненная команда: буферы нажатий не должны
+    -- сработать повторно при приземлении после падения
+    input.clear_jump_buffer(self)
+    input.clear_dir_buffer(self)
     phys.stop()
     M.restore_gravity()
     self.action_time = self.time

@@ -147,6 +147,11 @@ function M.land_on_block_top(self)
     self.ground_y = land_y
     self.touch_time = self.time
     self.last_contact_time = self.time
+    -- верх кладки — настоящее приземление после полёта: неограниченное окно
+    -- буфера первого касания (touch_done = false) здесь больше не действует,
+    -- иначе команда, нажатая до этого касания, «доживала» бы до следующей
+    -- липкой платформы и давала лишний боковой прыжок
+    self.touch_done = true
     self.high_jump_locked = true
     -- кладка не липкая: покой снимается
     self.sticky_rest = false
