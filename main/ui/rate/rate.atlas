@@ -1,6 +1,3 @@
-images {
-  image: "/main/controls/white.png"
-}
 animations {
   id: "white"
   images {
