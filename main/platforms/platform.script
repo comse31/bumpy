@@ -6,14 +6,14 @@
 -- после гашения цель переключается на "#mesh_default" (видимый меш)
 go.property("mesh_url", "#mesh")
 -- 1 = у горящей платформы видимый меш переключается между кадрами анимации
--- (#mesh, #mesh_f2, #mesh_f3, #mesh_f4), поэтому прогибать нужно все
+-- (#mesh, #mesh_f2, #mesh_f3, #mesh_f4, #mesh_f5), поэтому прогибать нужно все
 go.property("burning_frames", 0)
 
 local BEND_AMOUNT = 32.0 -- прогиб середины в локальных единицах (мир = *0.25)
 local DAMPING = 0.12 -- постоянная затухания упругого колебания
 local OMEGA = 2.0 * math.pi / 0.35 -- частота колебания (период ~0.35 с)
 local T_MAX = 0.7 -- максимальное время анимации
-local FRAME_MESHES = { "#mesh", "#mesh_f2", "#mesh_f3", "#mesh_f4" }
+local FRAME_MESHES = { "#mesh", "#mesh_f2", "#mesh_f3", "#mesh_f4", "#mesh_f5" }
 
 local function apply_bend(self, amount)
     local bend = vmath.vector4(amount, 0.0, 0.0, 0.0)

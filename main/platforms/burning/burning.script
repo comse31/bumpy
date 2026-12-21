@@ -16,15 +16,15 @@
 go.property("burning", 0)
 go.property("sticky_after", 0)
 
--- анимация огня: кадры platform-f1.png → platform-f2.png → platform-f3.png → platform-f4.png
--- циклически с частотой ~9 fps (интервал ~0.11 сек).
+-- анимация огня: кадры platform-f1.png → platform-f2.png → platform-f3.png →
+-- platform-f4.png → platform-f5.png циклически с частотой ~9 fps (интервал ~0.11 сек).
 -- Каждый кадр — отдельный меш-компонент (свой mesh-ресурс со своей текстурой):
 -- у меша в Defold нет сообщения смены текстуры, а material.set_textures меняет
 -- текстуру материала, а не конкретного меша, поэтому кадр переключаем
 -- enable/disable соответствующих мешей.
 local ANIMATION_FPS = 9
 local ANIMATION_INTERVAL = 1.0 / ANIMATION_FPS
-local FRAME_MESHES = { "#mesh", "#mesh_f2", "#mesh_f3", "#mesh_f4" }
+local FRAME_MESHES = { "#mesh", "#mesh_f2", "#mesh_f3", "#mesh_f4", "#mesh_f5" }
 
 function init(self)
     -- меш, в который платформа превратится после гашения, скрыт до гашения;
@@ -56,7 +56,7 @@ function update(self, dt)
     if self.animation_timer >= ANIMATION_INTERVAL then
         self.animation_timer = self.animation_timer - ANIMATION_INTERVAL
 
-        -- скрываем текущий кадр и показываем следующий (циклически 1→2→3→4→1)
+        -- скрываем текущий кадр и показываем следующий (циклически 1→2→3→4→5→1)
         msg.post(FRAME_MESHES[self.current_frame], "disable")
         self.current_frame = self.current_frame % #FRAME_MESHES + 1
         msg.post(FRAME_MESHES[self.current_frame], "enable")

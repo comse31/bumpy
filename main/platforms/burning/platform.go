@@ -15,6 +15,10 @@ components {
   component: "/main/platforms/burning/platform-f4.mesh"
 }
 components {
+  id: "mesh_f5"
+  component: "/main/platforms/burning/platform-f5.mesh"
+}
+components {
   id: "mesh_default"
   component: "/main/platforms/default/platform.mesh"
 }
