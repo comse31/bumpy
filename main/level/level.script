@@ -52,9 +52,12 @@ local CELL_W = 960.0 / COLS
 local CELL_H = 640.0 / COLS
 local PLATFORM_Y_BASE = 20.0 -- центр платформы нижнего ряда
 local PLATFORM_H = 20.0 -- высота игровой платформы (см. PLATFORM_SCALE ниже)
--- прототипы платформ имеют меш/коллизию 960x80, а игровая платформа — 140x20,
--- поэтому при спавне им нужен масштаб (раньше он задавался в main.collection)
-local PLATFORM_SCALE = vmath.vector3(140.0 / 960.0, 20.0 / 80.0, 1.0)
+-- Пропорции платформы должны совпадать с исходной картинкой (960x200, 4.8:1)
+-- пиксель в пиксель, поэтому масштаб ЕДИНОРОДНЫЙ (X == Y): текстура не
+-- растягивается и не сжимается. Ширина 140 вписывается в ячейку 160.
+-- Меняйте PLATFORM_W для подстройки размера платформ.
+local PLATFORM_W = 140.0
+local PLATFORM_SCALE = vmath.vector3(PLATFORM_W / 960.0, PLATFORM_W / 960.0, 1.0)
 
 -- основной набор уровней игры. Тестовый уровень подключается настройкой
 -- bumpy.test_level = 1 в game.project (см. main/test_mode.lua) — в игровом
@@ -65,7 +68,8 @@ go.property("level", 1)
 
 -- код слоя lo (0..12) -> id factory-компонента.
 -- 0 — пусто (платформа не создаётся).
--- Подтверждено по геймплею: 1 — обычная платформа (default), 2 — сжимающаяся
+-- Подтверждено по геймплею: 1 — обычная платформа (default; рисунок травы
+-- выбирается случайно из DEFAULT_PLATFORM_FACTORIES), 2 — сжимающаяся
 -- (shrinkable) платформа, 3 — та же, но уже уменьшенная на одно значение
 -- (предварительно повреждённая, см. PLATFORM_DATA), 4 — сжимающаяся с двумя
 -- уменьшениями (durability 2), 5 — липкая (sticky) платформа, 6 — наклонная
@@ -88,6 +92,25 @@ local PLATFORM_BY_CODE = {
     [10] = "#platform_block",
     [12] = "#platform_spike",
 }
+
+-- варианты обычной платформы (код 1): у каждого свой рисунок травы
+-- (platform.png и platform-v1..v4.png). Прототипы отличаются только мешем —
+-- все используют общий буфер вершин и материал default_platform, поэтому
+-- коллизия, прогиб и липкость у них одинаковые. Фабрика выбирается случайно
+-- (см. spawn_platform), чтобы поле не выглядело одинаковой «лесенкой» из
+-- одних и тех же травок.
+local DEFAULT_PLATFORM = "#platform_default"
+local DEFAULT_PLATFORM_FACTORIES = {
+    DEFAULT_PLATFORM,
+    "#platform_default_v1",
+    "#platform_default_v2",
+    "#platform_default_v3",
+    "#platform_default_v4",
+}
+
+local function default_platform_factory()
+    return DEFAULT_PLATFORM_FACTORIES[math.random(#DEFAULT_PLATFORM_FACTORIES)]
+end
 
 -- код слоя hi (0..4) -> id factory-компонента перегородки.
 -- 0 — пусто (перегородка не создаётся). Подтверждено по данным оригинала:
@@ -200,7 +223,12 @@ local BLOCK_Y_OFFSET = CELL_H / 2.0 + PLATFORM_H / 2.0
 local WALL_SCALE = vmath.vector3(1.0, CELL_H / 70.0, 1.0)
 
 local function spawn_platform(row, col, code)
-    local factory_id = PLATFORM_BY_CODE[code] or "#platform_default"
+    local factory_id = PLATFORM_BY_CODE[code]
+    if not factory_id or factory_id == DEFAULT_PLATFORM then
+        -- код 1 (обычная платформа) и нераспознанные коды слоя lo: случайный
+        -- вариант рисунка травы (см. DEFAULT_PLATFORM_FACTORIES)
+        factory_id = default_platform_factory()
+    end
     local pos, scale
     if factory_id == "#platform_block" then
         -- кладка шириной в ячейку; верх её на уровне верхней грани платформы ряда
@@ -516,6 +544,10 @@ local function load(self)
 end
 
 function init(self)
+    -- зерно генератора случайных чисел: от него зависит, какой вариант рисунка
+    -- травы выпадет каждой обычной платформе (см. default_platform_factory).
+    -- Задаём зерно от времени, чтобы раскладка менялась от запуска к запуску.
+    math.randomseed(os.time())
     self.test = test_mode.is_enabled()
     self.model = load_model()
     if not self.model then
