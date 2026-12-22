@@ -3,6 +3,22 @@ components {
   component: "/main/platforms/burning_sticky/platform.mesh"
 }
 components {
+  id: "mesh_b2"
+  component: "/main/platforms/burning_sticky/platform-b2.mesh"
+}
+components {
+  id: "mesh_b3"
+  component: "/main/platforms/burning_sticky/platform-b3.mesh"
+}
+components {
+  id: "mesh_b4"
+  component: "/main/platforms/burning_sticky/platform-b4.mesh"
+}
+components {
+  id: "mesh_b5"
+  component: "/main/platforms/burning_sticky/platform-b5.mesh"
+}
+components {
   id: "mesh_sticky"
   component: "/main/platforms/burning/platform_sticky.mesh"
 }
@@ -13,6 +29,11 @@ components {
 components {
   id: "bend"
   component: "/main/platforms/platform.script"
+  properties {
+    id: "burning_frames"
+    value: "2.0"
+    type: PROPERTY_TYPE_NUMBER
+  }
 }
 components {
   id: "burning"

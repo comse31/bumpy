@@ -146,10 +146,13 @@ cropped strands, strands sticking out at the ends, different composition between
    которые нужны, а буфер пересоберите.
 3. Семплер в [`platform.material`](platform.material:53) — `CLAMP_TO_EDGE`,
    тайлинг не используется: за пределы quad'а лиана не выйдет, это нормально.
-4. Меш [`platform.mesh`](platform.mesh:1) указывает на одну текстуру. Для 4 состояний
-   либо собрать атлас `2×2` и брать `uv`-смещение в шейдере, либо держать 4 меша /
-   4 текстуры и переключать их из [`shrinkable.script`](shrinkable.script:22) в
-   `start_spring()` по `self.remaining` (3 → 2 → 1 → 0).
+4. Визуальные состояния переключаются мешами из [`shrinkable.script`](shrinkable.script:28):
+   `#mesh` → [`platform.mesh`](platform.mesh:1) (`platform.png`, полная платформа),
+   `#mesh_half` → [`platform-half-shrink.mesh`](platform-half-shrink.mesh:1)
+   (`platform-half-shrink.png`, уменьшена на 1),
+   `#mesh_full` → [`platform-full-shrink.mesh`](platform-full-shrink.mesh:1)
+   (`platform-full-shrink.png`, уменьшена на 2). При исчерпании прочности видимый меш
+   схлопывается пружиной в ноль и скрывается.
 5. Состояние 4 совпадает с `gone = 1`: коллизия уже отключена, поэтому текстуру
    можно не делать вовсе либо оставить почти пустую (лучше — пустую, чтобы
    платформа «проваливалась» без визуального обломка).
