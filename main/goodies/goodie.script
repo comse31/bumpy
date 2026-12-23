@@ -7,9 +7,15 @@
 -- life. collected — флаг сбора (0/1), который читает ball.script.
 go.property("kind", 0)
 go.property("collected", 0)
+-- масштаб спрайта относительно исходного размера изображения;
+-- нужен для предметов, сохранённых в крупном разрешении (например, молоток),
+-- чтобы на поле они отображались прежнего размера 32x32
+go.property("sprite_scale", 1.0)
 
 function init(self)
     self.is_collected = false
+    go.set("#sprite", "scale",
+        vmath.vector3(self.sprite_scale, self.sprite_scale, 1.0))
 end
 
 function on_message(self, message_id, message, sender)

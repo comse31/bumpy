@@ -15,4 +15,9 @@ components {
     type: PROPERTY_TYPE_NUMBER
     value: "0"
   }
+  properties {
+    id: "sprite_scale"
+    type: PROPERTY_TYPE_NUMBER
+    value: "0.0447552447552448"
+  }
 }
