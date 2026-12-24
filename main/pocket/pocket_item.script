@@ -14,6 +14,11 @@
 --   "hide"            — скрыть спрайт.
 local camera_state = require("main.render.camera_state")
 
+-- исходный размер спрайта предмета в пикселях: у старых предметов 32x32,
+-- у молотка изображение крупнее (562x715), поэтому ему задаётся sprite_scale,
+-- чтобы в кармане он был того же видимого размера, что и раньше
+go.property("sprite_scale", 1.0)
+
 local FLY_TIME = 0.45 -- секунд на перелёт по дуге
 local ARC      = 40   -- желаемая высота дуги в локальных единицах полосы
 local TOP_PAD  = 24   -- отступ центров спрайтов от верхнего края полосы
@@ -37,7 +42,7 @@ end
 -- поставить объект в мировые координаты, сохранив видимый размер спрайта
 -- независимым от масштаба полосы: итоговый масштаб = локальный * масштаб HUD
 local function place(self)
-    local s = camera_state.hud_scale
+    local s = camera_state.hud_scale * self.sprite_scale
     local wx, wy = to_world(self.px, self.py)
     go.set_position(vmath.vector3(wx, wy, 0.0))
     go.set_scale(vmath.vector3(self.scale_k * s, self.scale_k * s, 1.0))

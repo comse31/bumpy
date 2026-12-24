@@ -8,8 +8,17 @@ go.property("collected", 0)
 -- имя анимации спрайта (hash), по умолчанию яблоко
 go.property("anim", hash("apple"))
 
+-- Новые спрайты фруктов сохранены в 255x255 (раньше были 32x32).
+-- Масштабируем спрайт-компонент до прежнего мирового размера 32x32, чтобы
+-- фрукты занимали в ячейке столько же места, сколько раньше (и столько же,
+-- сколько остальные предметы и мяч: GOODIE_HALF = 16 в ball_config.lua).
+local FRUIT_SPRITE_SIZE = 40.0
+local FRUIT_SOURCE_SIZE = 255.0
+local FRUIT_SCALE = FRUIT_SPRITE_SIZE / FRUIT_SOURCE_SIZE
+
 function init(self)
     self.is_collected = false
+    go.set("#sprite", "scale", vmath.vector3(FRUIT_SCALE, FRUIT_SCALE, 1.0))
     msg.post("#sprite", "play_animation", { id = self.anim })
 end
 

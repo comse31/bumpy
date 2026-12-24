@@ -9,6 +9,30 @@ embedded_components {
   ""
 }
 embedded_components {
+  id: "platform_default_v1"
+  type: "factory"
+  data: "prototype: \"/main/platforms/default/platform-v1.go\"\n"
+  ""
+}
+embedded_components {
+  id: "platform_default_v2"
+  type: "factory"
+  data: "prototype: \"/main/platforms/default/platform-v2.go\"\n"
+  ""
+}
+embedded_components {
+  id: "platform_default_v3"
+  type: "factory"
+  data: "prototype: \"/main/platforms/default/platform-v3.go\"\n"
+  ""
+}
+embedded_components {
+  id: "platform_default_v4"
+  type: "factory"
+  data: "prototype: \"/main/platforms/default/platform-v4.go\"\n"
+  ""
+}
+embedded_components {
   id: "platform_sloped_right"
   type: "factory"
   data: "prototype: \"/main/platforms/sloped/right.go\"\n"

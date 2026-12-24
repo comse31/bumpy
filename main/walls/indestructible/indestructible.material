@@ -15,9 +15,9 @@ fragment_constants {
   name: "tint"
   type: CONSTANT_TYPE_USER
   value {
-    x: 0.55
-    y: 0.35
-    z: 0.85
+    x: 1.0
+    y: 1.0
+    z: 1.0
     w: 1.0
   }
 }

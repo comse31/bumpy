@@ -16,20 +16,98 @@
 go.property("burning", 0)
 go.property("sticky_after", 0)
 
+-- анимация огня: кадры platform-f1.png → platform-f2.png → platform-f3.png →
+-- platform-f4.png → platform-f5.png, затем обратно 5→4→3→2→1 и снова 1→...→5
+-- (маятник), с частотой ~9 fps (интервал ~0.11 сек).
+-- Каждый кадр — отдельный меш-компонент (свой mesh-ресурс со своей текстурой):
+-- у меша в Defold нет сообщения смены текстуры, а material.set_textures меняет
+-- текстуру материала, а не конкретного меша, поэтому кадр переключаем
+-- enable/disable соответствующих мешей.
+-- Для плавности к смене кадров добавлено непрерывное «колыхание» пламени в
+-- шейдере (fragment constant anim_time): UV пламени искажаются синусоидами со
+-- временем, земля при этом остаётся неподвижной.
+local ANIMATION_FPS = 9
+local ANIMATION_INTERVAL = 1.0 / ANIMATION_FPS
+-- кадры обычной горящей платформы (platform-f*.png)
+local FRAME_MESHES = { "#mesh", "#mesh_f2", "#mesh_f3", "#mesh_f4", "#mesh_f5" }
+-- кадры гибрида горящая+липкая (platform-b*.png)
+local FRAME_MESHES_STICKY = { "#mesh", "#mesh_b2", "#mesh_b3", "#mesh_b4", "#mesh_b5" }
+
 function init(self)
     -- меш, в который платформа превратится после гашения, скрыт до гашения;
     -- выбираем строковый адрес (не хеш!), иначе msg.post не доставится
     self.ext_mesh = self.sticky_after == 1 and "#mesh_sticky" or "#mesh_default"
     msg.post(self.ext_mesh, "disable")
+
+    -- у гибрида burning+sticky (sticky_after == 1) свои меши кадров (platform-b*.png)
+    self.frame_meshes = self.sticky_after == 1 and FRAME_MESHES_STICKY or FRAME_MESHES
+
+    -- анимация работает и у обычной горящей, и у горящей+липкой платформы
+    self.animation_active = self.burning and self.burning > 0
+    if self.animation_active then
+        self.current_frame = 1
+        -- направление движения по кадрам: +1 — 1→2→3→4→5, -1 — 5→4→3→2→1
+        self.frame_direction = 1
+        self.animation_timer = 0
+        self.anim_time = math.random() * 10.0
+        -- включён только первый кадр, остальные скрываем
+        for i = 2, #self.frame_meshes do
+            msg.post(self.frame_meshes[i], "disable")
+        end
+        -- у гибрида меш кадров использует материал без anim_time — задаём только для обычной
+        if self.sticky_after == 0 then
+            go.set(self.frame_meshes[1], "anim_time", vmath.vector4(self.anim_time, 0, 0, 0))
+        end
+    end
+end
+
+function update(self, dt)
+    -- анимация работает только если платформа горит
+    if not self.animation_active then
+        return
+    end
+
+    -- непрерывное искажение пламени (плавное движение между сменой кадров)
+    self.anim_time = self.anim_time + dt
+    if self.sticky_after == 0 then
+        go.set(self.frame_meshes[self.current_frame], "anim_time",
+            vmath.vector4(self.anim_time, 0, 0, 0))
+    end
+
+    self.animation_timer = self.animation_timer + dt
+
+    if self.animation_timer >= ANIMATION_INTERVAL then
+        self.animation_timer = self.animation_timer - ANIMATION_INTERVAL
+
+        -- скрываем текущий кадр и показываем следующий (маятник:
+        -- 1→2→3→4→5→4→3→2→1→2→...)
+        msg.post(self.frame_meshes[self.current_frame], "disable")
+        local next_frame = self.current_frame + self.frame_direction
+        if next_frame > #self.frame_meshes or next_frame < 1 then
+            -- дошли до края (1 или 5) — разворачиваемся
+            self.frame_direction = -self.frame_direction
+            next_frame = self.current_frame + self.frame_direction
+        end
+        self.current_frame = next_frame
+        msg.post(self.frame_meshes[self.current_frame], "enable")
+        if self.sticky_after == 0 then
+            go.set(self.frame_meshes[self.current_frame], "anim_time",
+                vmath.vector4(self.anim_time, 0, 0, 0))
+        end
+    end
 end
 
 function on_message(self, message_id, message, sender)
     if message_id == hash("extinguish") then
         if self.burning and self.burning > 0 then
             go.set("#burning", "burning", 0)
-            -- превращаем в безопасную платформу: отключаем горящий меш и включаем
-            -- гашеный (смена текстуры меша на лету невозможна)
-            msg.post("#mesh", "disable")
+            -- останавливаем анимацию
+            self.animation_active = false
+            -- превращаем в безопасную платформу: отключаем все меши кадров
+            -- (видимый кадр и остальные) и включаем гашеный меш
+            for i = 1, #self.frame_meshes do
+                msg.post(self.frame_meshes[i], "disable")
+            end
             msg.post(self.ext_mesh, "enable")
             -- прогиб (батут) теперь должен применяться к видимому мешу, иначе
             -- гашеная платформа не будет прогибаться как обычная/липкая

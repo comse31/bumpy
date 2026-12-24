@@ -3,6 +3,14 @@ components {
   component: "/main/platforms/shrinkable/platform.mesh"
 }
 components {
+  id: "mesh_half"
+  component: "/main/platforms/shrinkable/platform-half-shrink.mesh"
+}
+components {
+  id: "mesh_full"
+  component: "/main/platforms/shrinkable/platform-full-shrink.mesh"
+}
+components {
   id: "collision_object"
   component: "/main/platforms/platform.collisionobject"
 }
