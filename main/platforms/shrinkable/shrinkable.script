@@ -1,0 +1,144 @@
+-- расходуемая (shrinkable) платформа: после каждого касания мяча
+-- платформа уменьшается (высота не меняется) с пружинным отскоком,
+-- а когда прочность исчерпана — исчезает
+-- (визуал сжимается в точку, коллизия отключается, и мяч проваливается).
+-- Внешний вид состояния задаётся отдельным мешем с готовой текстурой:
+--   осталось 3 — platform.png (полная платформа)
+--   осталось 2 — platform-half-shrink.png (уменьшена на 1)
+--   осталось 1 — platform-full-shrink.png (уменьшена на 2)
+-- Рисунки в этих текстурах уже имеют нужную ширину, поэтому целевой
+-- коэффициент shrink равен 1.0, а пружина компенсирует скачок ширины
+-- между старой и новой картинкой (и схлопывает платформу в 0 на последнем
+-- касании).
+go.property("durability", 3) -- число касаний мяча до исчезновения
+-- удары, которые платформа уже получила в данных уровня (предварительное
+-- повреждение: код lo 3 — уменьшенная на одно значение)
+go.property("initial_hits", 0)
+-- 1 = платформа полностью исчезла (коллизия отключена). ball.script читает это
+-- свойство, чтобы не считать исчезнувшую платформу твёрдой (swept-тест приземления)
+go.property("gone", 0)
+
+local DAMPING = 0.1 -- постоянная затухания пружины
+local OMEGA = 2.0 * math.pi / 0.3 -- частота пружины (период ~0.3 с)
+local EPS = 0.01 -- порог остановки пружины
+
+-- Состояния визуала: остаток прочности -> меш и доля ширины текстуры,
+-- которую занимает рисунок (по альфа-каналу platform*.png, ширина 960 px).
+-- Ширина нужна, чтобы старт пружины совпал с предыдущей видимой шириной.
+local STATES = {
+    [3] = { mesh = "#mesh", width = 1.0 },
+    [2] = { mesh = "#mesh_half", width = 611.0 / 960.0 },
+    [1] = { mesh = "#mesh_full", width = 247.0 / 960.0 },
+}
+local ALL_MESHES = { "#mesh", "#mesh_half", "#mesh_full" }
+
+local function state_for(remaining)
+    if remaining >= 3 then
+        return STATES[3]
+    elseif remaining == 2 then
+        return STATES[2]
+    end
+    return STATES[1]
+end
+
+local function apply(self)
+    if not self.mesh_url then
+        return
+    end
+    -- x — коэффициент ширины; высота (y) не масштабируется
+    go.set(self.mesh_url, "shrink", vmath.vector4(self.scale, 1.0, 1.0, 1.0))
+end
+
+local function show_mesh(self, url)
+    for i = 1, #ALL_MESHES do
+        local mesh = ALL_MESHES[i]
+        msg.post(mesh, mesh == url and "enable" or "disable")
+    end
+    self.mesh_url = url
+    -- прогиб (bend) от platform.script применяем к видимому мешу
+    pcall(go.set, "#bend", "mesh_url", url)
+end
+
+local function hide_all_meshes(self)
+    for i = 1, #ALL_MESHES do
+        msg.post(ALL_MESHES[i], "disable")
+    end
+    self.mesh_url = nil
+end
+
+local function start_spring(self, target, from)
+    self.spring_from = from
+    self.scale = from
+    self.target = target
+    self.spring_t = 0.0
+    self.springing = true
+end
+
+function init(self)
+    self.remaining = math.max(0, self.durability - self.initial_hits)
+    self.scale = 1.0
+    self.target = 1.0
+    self.springing = false
+    self.gone = false
+    self.mesh_url = nil
+    if self.remaining <= 0 then
+        -- платформа уже «износилась» в данных уровня — исчезает сразу
+        self.gone = true
+        self.scale = 0.0
+        go.set("#shrink", "gone", 1)
+        msg.post("#collision_object", "disable")
+        for i = 1, #ALL_MESHES do
+            go.set(ALL_MESHES[i], "shrink", vmath.vector4(0.0, 1.0, 1.0, 1.0))
+        end
+        hide_all_meshes(self)
+        return
+    end
+    show_mesh(self, state_for(self.remaining).mesh)
+    apply(self)
+end
+
+function update(self, dt)
+    if not self.springing then
+        return
+    end
+    self.spring_t = self.spring_t + dt
+    local t = self.spring_t
+    -- затухающее колебание вокруг цели: пружина с перелётом и успокоением
+    local k = math.exp(-t / DAMPING) * math.cos(OMEGA * t)
+    self.scale = self.target + (self.spring_from - self.target) * k
+    local envelope = math.abs(self.spring_from - self.target) * math.exp(-t / DAMPING)
+    if t > 0.25 and envelope < EPS then
+        self.scale = self.target
+        self.springing = false
+        -- платформа полностью исчезла: убираем визуал и коллизию, мяч проваливается
+        if self.target <= 0.0 and not self.gone then
+            self.gone = true
+            go.set("#shrink", "gone", 1)
+            msg.post("#collision_object", "disable")
+            hide_all_meshes(self)
+            return
+        end
+    end
+    apply(self)
+end
+
+function on_message(self, message_id, message, sender)
+    -- "land" приходит от мяча при каждом приземлении на эту платформу
+    if message_id == hash("land") and self.remaining > 0 then
+        local old_state = state_for(self.remaining)
+        local old_width = old_state.width
+        self.remaining = self.remaining - 1
+        if self.remaining <= 0 then
+            -- последнее касание: схлопываем видимую картинку в ноль
+            start_spring(self, 0.0, self.scale)
+        else
+            local new_state = state_for(self.remaining)
+            show_mesh(self, new_state.mesh)
+            -- новая картинка уже нужной ширины: начинаем с масштаба, при
+            -- котором её видимая ширина совпадала с прежней, и пружиним к 1.0
+            local from = self.scale * old_width / new_state.width
+            start_spring(self, 1.0, from)
+            apply(self)
+        end
+    end
+end
